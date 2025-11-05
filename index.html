@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+  <head>
+    <title></title>
+    <meta charset="utf-8" />
+    <script type="text/javascript" src="jq.js"></script>
+    <style>
+      textarea {
+        width: 100%;
+        min-height: 100px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1><a href="?">WJQ</a></h1>
+    <fieldset>
+      <label>
+        URL:
+        <input id="url">
+      </label>
+      <label>
+        pretty
+        <input id="pretty" type="checkbox">
+      </label>
+      <button id="fetch">Fetch</button>
+    </fieldset>
+    <fieldset>
+      <label>
+        JSON:
+        <textarea id="input"></textarea>
+      </label>
+    </fieldset>
+    <fieldset>
+      <label>
+        Query:
+        <input id="query" value=".message.words | map(.word)">
+      </label>
+      <label>
+        Flags:
+        <input id="flags">
+      </label>
+      <button id="execute">Execute</button>
+    </fieldset>
+    <fieldset>
+      <label>
+        Result:
+        <textarea id="output"></textarea>
+      </label>
+    </fieldset>
+    <button id="save" title="Remember current parameters as URL">Remember</button>
+    <script type="text/javascript">
+      const fldUrl = document.getElementById("url");
+      const fldPretty = document.getElementById("pretty");
+      const btnFetch = document.getElementById("fetch");
+      const fldInput = document.getElementById("input");
+      const fldQuery = document.getElementById("query");
+      const fldFlags = document.getElementById("flags");
+      const btnExecute = document.getElementById("execute");
+      const fldOutput = document.getElementById("output");
+      const btnSave = document.getElementById("save");
+
+      const fetchAndRead = async (url) => {
+        const response = await fetch(url);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let data = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          data += decoder.decode(value, { stream: true });
+        };
+        data += decoder.decode();
+        return data;
+      };
+
+      const doFetch = async () => {
+        const url = fldUrl.value;
+        let data = await fetchAndRead(url);
+        if (fldPretty.checked) {
+          const { raw } = await jq;
+          data = raw(data, ".");
+        };
+        fldInput.value = data;
+      };
+
+      const doExecute = async () => {
+        const { raw } = await jq;
+        const input = fldInput.value;
+        const query = fldQuery.value;
+        const flags = fldFlags.value.split(/\s/);
+        const result = await raw(input, query, flags.length > 0 ? flags : null);
+        fldOutput.value = result || "";
+      };
+
+      const getStateAsParams = () => {
+        const state = {
+          url: fldUrl.value,
+          query: fldQuery.value,
+          flags: fldFlags.value,
+        };
+        if (fldPretty.checked) state["pretty"] = true;
+        const params = new URLSearchParams(state);
+        return params;
+      };
+
+      const restoreStateFromLocation = () => {
+        const params = new URL(window.location.href).searchParams;
+        fldUrl.value = params.get("url") || "";
+        fldPretty.checked = params.get("pretty") === "true";
+        fldQuery.value = params.get("query") || "";
+        fldFlags.value = params.get("flags") || "";
+      };
+
+      const saveState = () => {
+        const params = getStateAsParams();
+        history.pushState(null, "", "?" + params.toString());
+      };
+
+      btnFetch.addEventListener("click", doFetch);
+      btnExecute.addEventListener("click", doExecute);
+      btnSave.addEventListener("click", saveState);
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", restoreStateFromLocation);
+      } else {
+        restoreStateFromLocation();
+      }
+    </script>
+  </body>
+</html>
