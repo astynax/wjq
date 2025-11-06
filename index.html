@@ -5,49 +5,88 @@
     <meta charset="utf-8" />
     <script type="text/javascript" src="jq.js"></script>
     <style>
-      textarea {
-        width: 100%;
+      .code-block {
+        display: flex;
+      }
+
+      .code-block > label {
+        flex: auto;
+        display: inline-flex;
+      }
+
+      .code-block > label > textarea {
+        flex: auto;
         min-height: 100px;
+      }
+
+      .flexy {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3pt;
+      }
+
+      .flexy > .wide {
+        flex: auto;
+        display: inline-flex;
+        gap: 3pt;
+        align-items: baseline;
+      }
+
+      .flexy > .wide > input {
+        flex: auto;
       }
     </style>
   </head>
   <body>
-    <h1><a href="?">WJQ</a></h1>
+    <header>
+      <h1><a href="?">WJQ</a></h1>
+      The good old <a href="https://github.com/jqlang/jq">JQ</a> but in your Web Browser!
+      <a href="?url=example.json&query=.message.words+%7C+map%28.word%29&flags=-c&pretty=true&autorun" target="_blank">Example</a>.
+      <hr>
+    </header>
     <fieldset>
+      <button id="fetch">Fetch</button>
       <label>
-        URL:
+        URL
         <input id="url">
       </label>
       <label>
-        pretty
+        and&nbsp;prettify
         <input id="pretty" type="checkbox">
       </label>
-      <button id="fetch">Fetch</button>
     </fieldset>
-    <fieldset>
+    <fieldset class="code-block">
       <label>
         JSON:
         <textarea id="input"></textarea>
       </label>
     </fieldset>
-    <fieldset>
-      <label>
-        Query:
+    <fieldset class="flexy">
+      <button id="execute">Execute</button>
+      <label class="wide">
+        query
         <input id="query" value=".message.words | map(.word)">
       </label>
       <label>
-        Flags:
+        with&nbsp;flags
         <input id="flags">
       </label>
-      <button id="execute">Execute</button>
     </fieldset>
-    <fieldset>
+    <fieldset class="code-block">
       <label>
         Result:
         <textarea id="output"></textarea>
       </label>
     </fieldset>
     <button id="save" title="Remember current parameters as URL">Remember</button>
+    <footer>
+      <hr>
+      <a href="https://github.com/astynax/wjq" title="Source code on GitHub">Made</a> by © <em>astynax</em>.
+      Uses <a href="https://github.com/fiatjaf/jq-web">jq-web</a>
+      by © <em>fiatjaf</em>
+      ontop of <a href="https://github.com/jqlang/jq">jq</a>
+      by © <em>Stephen Dolan</em>.
+    </footer>
     <script type="text/javascript">
       const fldUrl = document.getElementById("url");
       const fldPretty = document.getElementById("pretty");
@@ -103,12 +142,16 @@
         return params;
       };
 
-      const restoreStateFromLocation = () => {
+      const restoreStateFromLocation = async () => {
         const params = new URL(window.location.href).searchParams;
         fldUrl.value = params.get("url") || "";
         fldPretty.checked = params.get("pretty") === "true";
         fldQuery.value = params.get("query") || "";
         fldFlags.value = params.get("flags") || "";
+        if (params.has("autorun")) {
+          await doFetch();
+          await doExecute();
+        };
       };
 
       const saveState = () => {
